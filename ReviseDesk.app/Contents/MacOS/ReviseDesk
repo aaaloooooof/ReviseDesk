@@ -1,0 +1,34 @@
+#!/bin/zsh
+set -e
+PKG_ROOT="$(cd "$(dirname "$0")/../../.." && pwd)"
+LOG_FILE="$HOME/Library/Logs/ReviseDesk.log"
+mkdir -p "$(dirname "$LOG_FILE")"
+
+if curl -fsS "http://127.0.0.1:8766/api/projects" >/dev/null 2>&1; then
+  open "http://127.0.0.1:8766/"
+  exit 0
+fi
+
+PY_BIN=""
+for cand in /opt/homebrew/bin/python3 /usr/local/bin/python3 /opt/anaconda3/bin/python3 /usr/bin/python3 "$(command -v python3 2>/dev/null || true)"; do
+  if [ -n "$cand" ] && [ -x "$cand" ]; then
+    PY_BIN="$cand"
+    break
+  fi
+done
+
+if [ -z "$PY_BIN" ]; then
+  osascript -e 'display dialog "未检测到 Python 3，请先安装 Python 3。" buttons {"好"} default button 1'
+  exit 1
+fi
+
+nohup "$PY_BIN" "$PKG_ROOT/app_server.py" --host 127.0.0.1 --port 8766 >"$LOG_FILE" 2>&1 &
+
+for _ in {1..30}; do
+  if curl -fsS "http://127.0.0.1:8766/api/projects" >/dev/null 2>&1; then
+    open "http://127.0.0.1:8766/"
+    exit 0
+  fi
+  sleep 0.15
+done
+open "http://127.0.0.1:8766/"
